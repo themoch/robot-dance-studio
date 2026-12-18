@@ -11,7 +11,7 @@
    IDEA: a little theatre stage with two robots under spotlights, and a music track underneath like a video editor.
    PICTURE: the live stage itself, both robots drawn as boxy robots whose joints move exactly like the servos.
    COLOUR and TYPE: cobalt stage, sunflower robot A, coral robot B, warm white room; Baloo 2 for titles, Nunito for text.
-   LAYOUT: top bar, stage, timeline right under it, then joints + moves side by side; stacks on phones. */
+   LAYOUT: top bar, stage with the joint sliders right beside it, timeline under them, then moves; stacks on phones. */
 :root{color-scheme:light dark;--bg:light-dark(#fffaf2,#15142a);--ink:light-dark(#1d1b2e,#f4f1ff);--card:light-dark(#ffffff,#211f3d);--line:light-dark(#e9e1d3,#37345c);--soft:light-dark(#6a6580,#b8b3d6);
 --stage:#2f5bea;--stage2:#1f40b8;--a:#ffc928;--b:#ff6b5b;--ok:#22b07d;--warn:#ff8a00}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -52,7 +52,8 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 .kf{position:absolute;top:32px;width:26px;height:34px;margin-left:-13px;border-radius:9px;background:var(--stage);border:3px solid #fff;padding:0;min-height:0}
 .kf.sel{background:var(--a);border-color:#1d1b2e}.kf.warn{box-shadow:0 0 0 3px var(--warn)}
 .ph{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:var(--b);pointer-events:none}
-.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+.studio{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:14px;align-items:start}
+.studio .card h2{margin-bottom:4px}
 .card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:16px}
 .joint{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3em;gap:10px;align-items:center;min-height:48px}
 .joint b{font-weight:800}.joint small{display:inline-block;font-size:12px;background:var(--b);color:#fff;border-radius:6px;padding:0 5px;margin-left:4px}
@@ -70,7 +71,8 @@ details{margin-bottom:14px}summary{cursor:pointer;font:800 20px "Baloo 2",sans-s
 pre{overflow-x:auto;background:light-dark(#f4f1ea,#0f0e20);border-radius:12px;padding:12px;font-size:13px;max-height:420px}
 ol,ul{padding-left:1.3em}li{margin:4px 0}
 .hint{font-size:14px;color:var(--soft);margin:6px 0 0}
-@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.joint{grid-template-columns:7em minmax(0,1fr) 2.6em}}
+@media(max-width:860px){.studio{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.joint{grid-template-columns:7em minmax(0,1fr) 2.6em}}
 @media(prefers-reduced-motion:reduce){.meter i{transition:none}}
 </style>
 </head>
@@ -88,9 +90,15 @@ ol,ul{padding-left:1.3em}li{margin:4px 0}
 </header>
 <div class="banner" id="banner"></div>
 
+<div class="studio">
 <div class="stage" id="stage">
   <svg viewBox="0 0 800 400" preserveAspectRatio="xMidYMid meet" id="svg" aria-label="Stage with two robots"></svg>
   <div class="tag"><button class="pick a sel" data-r="0">Robot A</button><button class="pick b" data-r="1">Robot B</button></div>
+</div>
+  <section class="card">
+    <h2 id="jtitle">Robot A joints</h2>
+    <div id="joints"></div>
+  </section>
 </div>
 
 <section class="tl" aria-label="Timeline">
@@ -125,12 +133,7 @@ ol,ul{padding-left:1.3em}li{margin:4px 0}
   </details>
 </section>
 
-<div class="grid">
-  <section class="card">
-    <h2 id="jtitle">Robot A joints</h2>
-    <div id="joints"></div>
-  </section>
-  <section class="card">
+<section class="card" style="margin-bottom:14px">
     <h2>Dance moves</h2>
     <p class="hint" style="margin:0 0 10px">Press a move to add it at the red line for the robot you picked. Moves follow the beat.</p>
     <div class="moves" id="moves"></div>
@@ -143,7 +146,6 @@ ol,ul{padding-left:1.3em}li{margin:4px 0}
     <div class="meter" id="meter"><i></i></div>
     <div id="power">About 0.3 A of 10 A. Big servos moving: 0 of 2 allowed.</div>
   </section>
-</div>
 
 <details class="card">
   <summary>Save or share a dance</summary>
@@ -461,7 +463,7 @@ function buildJoints(){
     <input type="range" min="${j.min}" max="${j.max}" value="${Math.round(edit[ch])}" data-ch="${ch}" aria-label="${j.label}, channel ${ch}"><output id="o${ch}">${Math.round(edit[ch])}</output></label>`; }).join('');
   document.querySelectorAll('.pick').forEach(b => b.classList.toggle('sel', +b.dataset.r === sel));
 }
-function syncSliders(){ document.querySelectorAll('#joints input').forEach(s => { const ch=+s.dataset.ch; s.value=Math.round(edit[ch]); $('o'+ch).textContent=Math.round(edit[ch]); }); }
+function syncSliders(p=edit){ document.querySelectorAll('#joints input').forEach(s => { const ch=+s.dataset.ch; s.value=Math.round(p[ch]); $('o'+ch).textContent=Math.round(p[ch]); }); }
 $('joints').addEventListener('input', e => { const s=e.target; if(!s.dataset.ch) return; if(playing) pause(); const ch=+s.dataset.ch; edit[ch]=+s.value; $('o'+ch).textContent=s.value; show(edit); });
 function pickRobot(r){ sel=r; buildJoints(); }
 document.querySelectorAll('.pick').forEach(b => b.onclick = () => pickRobot(+b.dataset.r));
@@ -549,7 +551,7 @@ function tick(){
   if(!playing) return;
   t = hasAudio ? audio.currentTime : (performance.now()-startPerf)/1000;
   if(t >= dur() || (hasAudio && audio.ended)){ if(loop){ t=0; startPerf=performance.now(); if(hasAudio){audio.currentTime=0; audio.play().catch(()=>{});} } else { t=dur(); pause(); } }
-  show(poseAt(t)); movePh(); requestAnimationFrame(tick);
+  const p=poseAt(t); show(p); syncSliders(p); movePh(); requestAnimationFrame(tick);
 }
 $('play').onclick = () => playing ? pause() : play();
 $('stop').onclick = () => { if(playing) pause(); seek(0); };

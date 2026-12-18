@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot Dance Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a cheerful school-show control booth, big buttons, short words a 10-year-old reads at a glance.
+   IDEA: a little theatre stage with two robots under spotlights, and a music track underneath like a video editor.
+   PICTURE: the live stage itself, both robots drawn as boxy robots whose joints move exactly like the servos.
+   COLOUR and TYPE: cobalt stage, sunflower robot A, coral robot B, warm white room; Baloo 2 for titles, Nunito for text.
+   LAYOUT: top bar, stage, timeline right under it, then joints + moves side by side; stacks on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#fffaf2,#15142a);--ink:light-dark(#1d1b2e,#f4f1ff);--card:light-dark(#ffffff,#211f3d);--line:light-dark(#e9e1d3,#37345c);--soft:light-dark(#6a6580,#b8b3d6);
+--stage:#2f5bea;--stage2:#1f40b8;--a:#ffc928;--b:#ff6b5b;--ok:#22b07d;--warn:#ff8a00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,4vw,40px)}h2{font-size:24px;margin-bottom:10px}
+button,select,input{font:inherit;color:inherit}
+button{min-height:48px;padding:8px 16px;border-radius:14px;border:2px solid var(--line);background:var(--card);cursor:pointer;font-weight:800}
+button:hover{border-color:var(--stage)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--stage);outline-offset:2px}
+button.big{background:var(--stage);color:#fff;border-color:var(--stage);font-size:18px;padding:10px 22px}
+button.on{background:var(--ok);border-color:var(--ok);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(3vw,12px)}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 0}
+.status{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.dot{width:16px;height:16px;border-radius:50%;background:#aaa;flex:none}.dot.ok{background:var(--ok)}.dot.wait{background:var(--warn)}
+#msg{font-size:15px;color:var(--soft)}
+.banner{background:light-dark(#fff1c2,#3b3311);border:2px solid var(--a);border-radius:14px;padding:10px 14px;margin-bottom:12px;display:none}
+.stage::before,.stage::after{content:"";position:absolute;top:0;bottom:0;width:clamp(18px,5vw,56px);background:#e8434f;z-index:0}.stage::before{left:0;border-radius:0 0 60% 0}.stage::after{right:0;border-radius:0 0 0 60%}
+.stage{position:relative;border-radius:24px;overflow:hidden;background:linear-gradient(var(--stage),var(--stage2));height:clamp(240px,min(44vh,62vw),440px)}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+.stage .tag{z-index:2;position:absolute;top:12px;left:12px;display:flex;gap:8px}
+.pick{min-height:44px;border:3px solid transparent;color:#1d1b2e}
+.pick.a{background:var(--a)}.pick.b{background:var(--b)}.pick.sel{border-color:#fff;box-shadow:0 0 0 3px #1d1b2e}
+.bot{cursor:pointer}
+.tl{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px;margin:14px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.time{font:800 22px/1 Nunito;font-variant-numeric:tabular-nums;min-width:150px;white-space:nowrap}
+.tlwrap{overflow-x:auto;margin-top:12px;border-radius:12px;background-color:light-dark(#eef2ff,#1a2350)}
+.track{position:relative;height:84px;min-width:100%;touch-action:pan-x;cursor:pointer}
+.tick{position:absolute;top:3px;font-size:13px;color:var(--soft);transform:translateX(-50%);pointer-events:none;white-space:nowrap}
+.plist{max-height:300px;overflow:auto;border:2px solid var(--line);border-radius:12px;margin-top:10px}
+.prow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line)}
+.prow.sel{background:light-dark(#fff1c2,#3b3311)}.prow b{min-width:4.5em}.prow .what{flex:1;color:var(--soft);font-size:15px;min-width:9em}
+.prow button{min-height:44px;padding:4px 12px}
+.prow input{width:6em}
+.kf{position:absolute;top:32px;width:26px;height:34px;margin-left:-13px;border-radius:9px;background:var(--stage);border:3px solid #fff;padding:0;min-height:0}
+.kf.sel{background:var(--a);border-color:#1d1b2e}.kf.warn{box-shadow:0 0 0 3px var(--warn)}
+.ph{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:var(--b);pointer-events:none}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:16px}
+.joint{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3em;gap:10px;align-items:center;min-height:48px}
+.joint b{font-weight:800}.joint small{display:inline-block;font-size:12px;background:var(--b);color:#fff;border-radius:6px;padding:0 5px;margin-left:4px}
+.joint output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:36px;accent-color:var(--stage)}
+input[type=number]{width:5.5em;min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);padding:4px 8px;font-size:16px}
+.moves{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.moves button{min-height:64px;font-size:18px;text-align:left}
+.moves button span{display:block;font-size:13px;color:var(--soft);font-weight:600}
+.meter{height:26px;border-radius:13px;background:light-dark(#eef2ff,#1a2350);overflow:hidden;margin:8px 0}
+.meter i{display:block;height:100%;width:0;background:var(--ok);transition:width .15s}
+.meter.hot i{background:var(--warn)}
+textarea{width:100%;min-height:90px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:13px/1.4 ui-monospace,monospace;padding:8px}
+details{margin-bottom:14px}summary{cursor:pointer;font:800 20px "Baloo 2",sans-serif;padding:8px 0}
+pre{overflow-x:auto;background:light-dark(#f4f1ea,#0f0e20);border-radius:12px;padding:12px;font-size:13px;max-height:420px}
+ol,ul{padding-left:1.3em}li{margin:4px 0}
+.hint{font-size:14px;color:var(--soft);margin:6px 0 0}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.joint{grid-template-columns:7em minmax(0,1fr) 2.6em}}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Robot Dance Studio</h1>
+  <div class="status">
+    <span class="dot" id="dot"></span><span id="msg">Robots not plugged in. You can still design dances.</span>
+    <button class="big" id="connect">Connect robots</button>
+    <button id="live" title="When on, the real robots copy the screen">Robots copy screen: on</button>
+    <button id="home">Home pose</button>
+    <button id="relax">Relax</button>
+  </div>
+</header>
+<div class="banner" id="banner"></div>
+
+<div class="stage" id="stage">
+  <svg viewBox="0 0 800 400" preserveAspectRatio="xMidYMid meet" id="svg" aria-label="Stage with two robots"></svg>
+  <div class="tag"><button class="pick a sel" data-r="0">Robot A</button><button class="pick b" data-r="1">Robot B</button></div>
+</div>
+
+<section class="tl" aria-label="Timeline">
+  <div class="row">
+    <button class="big" id="play">Play</button>
+    <button id="stop">Back to start</button>
+    <span class="time" id="time">0:00.0 / 0:12.0</span>
+    <button class="big" id="save">Save pose here</button>
+    <button id="del">Delete pose</button>
+    <button id="undo">Undo</button>
+    <button id="loop">Loop: off</button>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button id="prevKf">Previous pose</button>
+    <button id="nextKf">Next pose</button>
+    <label>Hold for <input type="number" id="pauseLen" min="0.1" max="60" step="0.5" value="2"> seconds</label>
+    <button id="addPause">Add pause here</button>
+    <label>Zoom <select id="zoom" style="min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);padding:4px 8px">
+      <option value="fit">Whole song</option><option value="10">Far</option><option value="30" selected>Medium</option><option value="80">Close</option><option value="200">Super close</option></select></label>
+  </div>
+  <div class="tlwrap" id="tlwrap"><div class="track" id="track"><div class="ph" id="ph"></div></div></div>
+  <div class="row" style="margin-top:12px">
+    <label>Music <input type="file" id="song" accept="audio/*"></label>
+    <label>Beats per minute <input type="number" id="bpm" min="40" max="220" value="100"></label>
+    <button id="tap">Tap the beat</button>
+    <label>Length (seconds) <input type="number" id="dur" min="5" max="600" value="180"></label>
+  </div>
+  <p class="hint">Each blue block is a saved pose. The robots glide from one pose to the next. Orange ring = too many big servos move together, so the robot will move them in turns. Scroll the timeline sideways, or use the left and right arrow keys to step 0.1 second (hold Shift for 1 second).</p>
+  <details><summary>Every pose, one by one (<span id="pcount">0</span>)</summary>
+    <p class="hint">Change a time to move a pose. Go jumps the robots to that pose so you can check it.</p>
+    <div class="plist" id="plist"></div>
+  </details>
+</section>
+
+<div class="grid">
+  <section class="card">
+    <h2 id="jtitle">Robot A joints</h2>
+    <div id="joints"></div>
+  </section>
+  <section class="card">
+    <h2>Dance moves</h2>
+    <p class="hint" style="margin:0 0 10px">Press a move to add it at the red line for the robot you picked. Moves follow the beat.</p>
+    <div class="moves" id="moves"></div>
+    <div class="row" style="margin-top:12px">
+      <button id="copyAB">Copy A to B</button>
+      <button id="mirrorAB">Mirror A to B</button>
+      <button id="clear">Clear dance</button>
+    </div>
+    <h2 style="margin-top:18px">Power check</h2>
+    <div class="meter" id="meter"><i></i></div>
+    <div id="power">About 0.3 A of 10 A. Big servos moving: 0 of 2 allowed.</div>
+  </section>
+</div>
+
+<details class="card">
+  <summary>Save or share a dance</summary>
+  <p class="hint">Copy the dance code and paste it somewhere safe, or paste a code here and press Load.</p>
+  <textarea id="code" spellcheck="false"></textarea>
+  <div class="row" style="margin-top:8px"><button id="copy">Copy dance code</button><button id="load">Load dance code</button><span id="codeMsg" class="hint"></span></div>
+</details>
+
+<details class="card">
+  <summary>How to build and wire the robots</summary>
+  <ol>
+    <li>Each robot has 6 motors: head turn, 2 shoulders, 2 elbows and waist turn. That is 12 for both, under the 16 the rules allow. The legs don't move, so the robot gets around the stage by turning or riding on a cart.</li>
+    <li>Use the 10 small MG90S servos for heads, shoulders and elbows, and 2 big MG996R servos for the waists, which turn the whole upper body.</li>
+    <li>Plug Robot A into PCA9685 channels 0 to 5 and Robot B into 6 to 11, in the order the sliders show. Channels 12 to 15 stay empty.</li>
+    <li>Wire the PCA9685 to the Uno: VCC to 5V, GND to GND, SDA to A4, SCL to A5. Power the servos from the 5V 10A supply into the PCA9685's V+ screw terminal, with a 1000 µF capacitor across it (stripe side to minus).</li>
+    <li>Upload the Arduino sketch below with the Arduino IDE, then close the Serial Monitor.</li>
+    <li>Open this page in Chrome or Edge on a laptop, press Connect robots and pick the Arduino port.</li>
+    <li>Playing an instrument: tape a drumstick or mallet to a forearm and use the Drum hits or Strum moves. A small drum, xylophone or a pot lid works.</li>
+    <li>If a joint moves the wrong way on the real robot, flip that servo horn around, or ask Claude to flip that joint in the code.</li>
+  </ol>
+</details>
+
+<details class="card">
+  <summary>Arduino sketch (Uno + PCA9685)</summary>
+  <p class="hint">Needs the "Adafruit PWM Servo Driver Library" from the Arduino Library Manager.</p>
+  <button id="copySketch">Copy Arduino code</button>
+  <pre id="sketch">/*
+  Robot Dance Studio  -  Arduino Uno + PCA9685 (12 servos, 2 robots with 6 motors each)
+
+  Install once: Arduino IDE &gt; Tools &gt; Manage Libraries &gt; "Adafruit PWM Servo Driver Library"
+  Board: Arduino Uno.  Upload, then close the Serial Monitor before using the app.
+
+  WIRING
+    PCA9685 VCC -&gt; Uno 5V      PCA9685 GND -&gt; Uno GND
+    PCA9685 SDA -&gt; Uno A4      PCA9685 SCL -&gt; Uno A5
+    5V 10A supply + -&gt; PCA9685 V+ screw terminal, supply - -&gt; PCA9685 GND terminal
+    1000uF capacitor across the V+ / GND terminal (long leg / stripe side: stripe = minus!)
+    Never power the servos from the Uno's 5V pin.
+
+  CHANNELS (same as the app)
+    Robot A: 0 head turn, 1 left shoulder, 2 left elbow, 3 right shoulder, 4 right elbow,
+             5 waist turn (MG996R)
+    Robot B: 6..11, same order.  Channels 12-15 are not used.
+
+  COMMANDS (115200 baud, one per line)
+    P a0 a1 ... a11   move every joint toward these angles (0-180, -1 = leave it alone)
+    S ch angle        move one joint
+    H                 go to home pose
+    R                 relax: turn every servo off
+    ?                 answers READY
+*/
+#include &lt;Wire.h&gt;
+#include &lt;Adafruit_PWMServoDriver.h&gt;
+
+Adafruit_PWMServoDriver pca(0x40);
+
+const uint8_t N = 12;
+
+// true = big MG996R servo. Change these if you wire the big servos somewhere else.
+const bool BIG[N]     = {0, 0, 0, 0, 0, 1,    0, 0, 0, 0, 0, 1};
+const uint8_t HOME[N] = {90, 30, 90, 30, 90, 90,   90, 30, 90, 30, 90, 90};
+// Safety limits so a joint can never be told to crash into the robot's body.
+const uint8_t LO[N]   = {40, 0, 30, 0, 30, 50,     40, 0, 30, 0, 30, 50};
+const uint8_t HI[N]   = {140, 180, 170, 180, 170, 130,  140, 180, 170, 180, 170, 130};
+
+const int US_MIN = 500;    // pulse for 0 degrees. If a servo buzzes at an end, try 600 / 2400.
+const int US_MAX = 2500;   // pulse for 180 degrees
+
+const uint8_t MAX_BIG_MOVING = 2;  // power safety: at most 2 MG996R move at the same moment
+const float STEP_SMALL = 6.0;      // degrees per 20 ms tick for MG90S (300 deg/s)
+const float STEP_BIG   = 4.0;      // degrees per 20 ms tick for MG996R (200 deg/s)
+
+float cur[N];
+int16_t tgt[N];
+bool on[N];
+
+char buf[128];
+uint8_t len = 0;
+
+void writeServo(uint8_t i, float deg) {
+  int us = US_MIN + (int)((US_MAX - US_MIN) * deg / 180.0);
+  pca.writeMicroseconds(i, us);
+}
+
+void setTarget(uint8_t i, int a) {
+  if (i &gt;= N) return;
+  tgt[i] = constrain(a, LO[i], HI[i]);
+  on[i] = true;
+}
+
+void relaxAll() {
+  for (uint8_t i = 0; i &lt; N; i++) {
+    on[i] = false;
+    pca.setPWM(i, 0, 4096);  // full off: the servo goes limp
+  }
+}
+
+void handle(char *s) {
+  char *tok = strtok(s, " ,");
+  if (!tok) return;
+  char cmd = toupper(tok[0]);
+  if (cmd == 'P') {
+    for (uint8_t i = 0; i &lt; N; i++) {
+      tok = strtok(NULL, " ,");
+      if (!tok) break;
+      int a = atoi(tok);
+      if (a &gt;= 0) setTarget(i, a);
+    }
+  } else if (cmd == 'S') {
+    char *c = strtok(NULL, " ,");
+    char *a = strtok(NULL, " ,");
+    if (c &amp;&amp; a) setTarget(atoi(c), atoi(a));
+  } else if (cmd == 'H') {
+    for (uint8_t i = 0; i &lt; N; i++) setTarget(i, HOME[i]);
+  } else if (cmd == 'R') {
+    relaxAll();
+  } else if (cmd == '?') {
+    Serial.println(F("READY"));
+  }
+}
+
+void readSerial() {
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\n' || c == '\r') {
+      if (len) { buf[len] = 0; handle(buf); len = 0; }
+    } else if (len &lt; sizeof(buf) - 1) {
+      buf[len++] = c;
+    }
+  }
+}
+
+// Every 20 ms: slide each joint a little toward its target.
+// Big servos take turns when too many want to move, so the power supply is never overloaded.
+void update() {
+  static uint8_t startAt = 0;
+  uint8_t bigMoving = 0;
+  for (uint8_t k = 0; k &lt; N; k++) {
+    uint8_t i = (startAt + k) % N;
+    readSerial();  // keep the small Uno input buffer from overflowing
+    if (!on[i]) continue;
+    float d = tgt[i] - cur[i];
+    if (fabs(d) &lt; 0.5) {
+      if (cur[i] != tgt[i]) { cur[i] = tgt[i]; writeServo(i, cur[i]); }
+      continue;
+    }
+    if (BIG[i]) {
+      if (bigMoving &gt;= MAX_BIG_MOVING) continue;  // wait for a turn
+      bigMoving++;
+    }
+    float st = BIG[i] ? STEP_BIG : STEP_SMALL;
+    cur[i] += constrain(d, -st, st);
+    writeServo(i, cur[i]);
+  }
+  startAt = (startAt + 1) % N;
+}
+
+void setup() {
+  Serial.begin(115200);
+  Wire.begin();
+  pca.begin();
+  pca.setOscillatorFrequency(27000000);
+  pca.setPWMFreq(50);
+  Wire.setClock(400000);
+  delay(10);
+  // Wake servos one at a time: switching all 16 on at once causes a big power spike.
+  for (uint8_t i = 0; i &lt; N; i++) {
+    cur[i] = HOME[i];
+    tgt[i] = HOME[i];
+    on[i] = true;
+    writeServo(i, HOME[i]);
+    delay(BIG[i] ? 150 : 60);
+  }
+  Serial.println(F("READY"));
+}
+
+void loop() {
+  static unsigned long last = 0;
+  readSerial();
+  if (millis() - last &gt;= 20) {
+    last = millis();
+    update();
+  }
+}
+</pre>
+</details>
+</div>
+
+<script>
+{
+// =====================================================================
+//  EASY-TO-CHANGE SETTINGS. Ask Claude to change these by name.
+// =====================================================================
+const ROBOTS = [{name:'Robot A', color:'#ffc928', x:240}, {name:'Robot B', color:'#ff6b5b', x:560}];
+// The 6 motors of ONE robot: head, 2 shoulders, 2 elbows, waist. Robot A uses channels 0-5, Robot B uses 6-11.
+// big:true means an MG996R servo. min/max keep a joint from bumping the body.
+const JOINTS = [
+  {key:'head',  label:'Head turn',      min:40, max:140, home:90, big:false},
+  {key:'lsh',   label:'Left shoulder',  min:0,  max:180, home:30, big:false},
+  {key:'lel',   label:'Left elbow',     min:30, max:170, home:90, big:false},
+  {key:'rsh',   label:'Right shoulder', min:0,  max:180, home:30, big:false},
+  {key:'rel',   label:'Right elbow',    min:30, max:170, home:90, big:false},
+  {key:'waist', label:'Waist turn',     min:50, max:130, home:90, big:true},
+];
+const FLIP = new Array(12).fill(false);   // set FLIP[3]=true if channel 3 turns backwards
+const MAX_BIG_MOVING = 2;                 // must match the Arduino sketch
+const SUPPLY_AMPS = 10;
+// Dance moves. Each step: b = how many beats after the step before, then joint angles.
+const MOVES = {
+  wave:  {label:'Wave', info:'right arm hello', steps:[
+    {b:.5,rsh:150,rel:60},{b:.5,rel:120},{b:.5,rel:60},{b:.5,rel:120},{b:.5,rsh:30,rel:90}]},
+  drum:  {label:'Drum hits', info:'both arms, 4 hits', steps:[
+    {b:.5,lsh:70,lel:40,rsh:70,rel:40},{b:.5,lel:110},{b:.5,lel:40,rel:110},{b:.5,rel:40,lel:110},{b:.5,lel:40,rel:110},{b:.5,rel:40}]},
+  strum: {label:'Strum', info:'guitar arm', steps:[
+    {b:.5,lsh:110,lel:60,rsh:60,rel:60},{b:.5,rel:120},{b:.5,rel:60},{b:.5,rel:120},{b:.5,rel:60}]},
+  pump:  {label:'Robot arms', info:'elbows pump', steps:[
+    {b:.5,lsh:60,rsh:60,lel:150,rel:40},{b:.5,lel:40,rel:150},{b:.5,lel:150,rel:40},{b:.5,lel:40,rel:150},{b:.5,lsh:30,rsh:30,lel:90,rel:90}]},
+  look:  {label:'Look around', info:'head left and right', steps:[
+    {b:.5,head:50},{b:1,head:130},{b:1,head:50},{b:.5,head:90}]},
+  twist: {label:'Twist', info:'waist left and right', steps:[
+    {b:.5,lsh:90,rsh:90,waist:60},{b:1,waist:120},{b:1,waist:60},{b:1,waist:120},{b:.5,waist:90,lsh:30,rsh:30}]},
+  spot:  {label:'Spotlight', info:'turn and wave at crowd', steps:[
+    {b:1,waist:60,head:60,rsh:150,rel:60},{b:.5,rel:120},{b:.5,rel:60},{b:1,waist:120,head:120},{b:.5,rel:120},{b:.5,rel:60},{b:1,waist:90,head:90,rsh:30,rel:90}]},
+  tada:  {label:'Ta-da!', info:'arms way up', steps:[
+    {b:1,lsh:170,rsh:170,lel:90,rel:90,head:90,waist:90}]},
+  home:  {label:'Home', info:'back to start', steps:[
+    {b:1,...Object.fromEntries(JOINTS.map(j=>[j.key,j.home]))}]},
+};
+// =====================================================================
+
+const $ = id => document.getElementById(id);
+const J = JOINTS.length, N = ROBOTS.length * J;
+const HOME = ROBOTS.flatMap(() => JOINTS.map(j => j.home));
+const jointOf = ch => JOINTS[ch % J];
+const clampCh = (ch, v) => Math.max(jointOf(ch).min, Math.min(jointOf(ch).max, v));
+let kfs = [];            // saved poses: {t: seconds, a: [16 angles]}
+let undoStack = [];
+let edit = HOME.slice(); // pose on screen
+let t = 0, playing = false, startPerf = 0, loop = false, sel = 0, selKf = -1;
+let hasAudio = false;
+const audio = new Audio();
+
+// ---------- saving ----------
+function store(){ try{ localStorage.setItem('rds-dance', JSON.stringify({kfs, bpm:+$('bpm').value, dur:+$('dur').value})) }catch(e){} $('code').value = JSON.stringify({kfs:kfs.map(k=>({t:+k.t.toFixed(2),a:k.a.map(Math.round)})), bpm:+$('bpm').value}); }
+function snap(){ undoStack.push(JSON.stringify(kfs)); if(undoStack.length>60) undoStack.shift(); }
+function restore(){ try{ const d = JSON.parse(localStorage.getItem('rds-dance')||'null'); if(d){ kfs = clean(d.kfs); if(d.bpm) $('bpm').value=d.bpm; if(d.dur) $('dur').value = d.dur===12 ? 180 : d.dur; } }catch(e){} }
+const OLD16 = [0,1,2,3,4,5, 8,9,10,11,12,13];
+function clean(list){ return (Array.isArray(list)?list:[]).map(k=>k&&Array.isArray(k.a)&&k.a.length===16&&N===12?{t:k.t,a:OLD16.map(i=>k.a[i])}:k).filter(k=>k&&isFinite(k.t)&&Array.isArray(k.a)&&k.a.length===N).map(k=>({t:Math.max(0,+k.t),a:k.a.map((v,i)=>clampCh(i,+v||0))})).sort((x,y)=>x.t-y.t); }
+
+// ---------- timing ----------
+const beat = () => 60 / Math.max(40, +$('bpm').value || 100);
+const dur = () => hasAudio && isFinite(audio.duration) ? audio.duration : Math.max(5, +$('dur').value || 180, kfs.length ? kfs[kfs.length-1].t + 0.5 : 0);
+const fmt = s => { const m = Math.floor(s/60); return m + ':' + (s%60).toFixed(1).padStart(4,'0'); };
+
+function poseAt(time){
+  if(!kfs.length) return edit.slice();
+  if(time <= kfs[0].t) return kfs[0].a.slice();
+  const last = kfs[kfs.length-1];
+  if(time >= last.t) return last.a.slice();
+  let i = 0; while(kfs[i+1].t < time) i++;
+  const A = kfs[i], B = kfs[i+1], u = (time - A.t) / (B.t - A.t || 1), e = u*u*(3-2*u);
+  return A.a.map((v,k) => v + (B.a[k]-v)*e);
+}
+
+// ---------- drawing the robots ----------
+const svg = $('svg');
+function robotSVG(r){
+  const c = ROBOTS[r].color, x = ROBOTS[r].x, R = 'r'+r;
+  const limb = (id, len, w) => `<rect x="${-w/2}" y="0" width="${w}" height="${len}" rx="${w/2}" fill="${c}" stroke="#1d1b2e" stroke-width="3"/>`;
+  return `<g class="bot" data-r="${r}" transform="translate(${x},248)">
+    <ellipse cx="0" cy="98" rx="90" ry="14" fill="#000" opacity=".25"/>
+    <g id="${R}-lhip" transform="translate(-22,0)">${limb('',80,20)}<rect x="-20" y="76" width="34" height="14" rx="6" fill="#1d1b2e"/></g>
+    <g id="${R}-rhip" transform="translate(22,0)">${limb('',80,20)}<rect x="-14" y="76" width="34" height="14" rx="6" fill="#1d1b2e"/></g>
+    <g id="${R}-torso">
+      <rect x="-44" y="-112" width="88" height="112" rx="16" fill="${c}" stroke="#1d1b2e" stroke-width="3"/>
+      <g id="${R}-belly"><rect x="-26" y="-88" width="52" height="40" rx="8" fill="#1d1b2e" opacity=".85"/>
+      <circle cx="-12" cy="-68" r="6" fill="${r?'#ffc928':'#ff6b5b'}"/><circle cx="12" cy="-68" r="6" fill="#7fe3c4"/></g>
+      <g id="${R}-head"><rect x="-7" y="-126" width="14" height="16" fill="#1d1b2e"/>
+        <rect x="-36" y="-182" width="72" height="58" rx="14" fill="${c}" stroke="#1d1b2e" stroke-width="3"/>
+        <line x1="0" y1="-182" x2="0" y2="-200" stroke="#1d1b2e" stroke-width="3"/><circle cx="0" cy="-204" r="6" fill="#fff" stroke="#1d1b2e" stroke-width="3"/>
+        <g id="${R}-face"><circle cx="-14" cy="-156" r="9" fill="#fff"/><circle cx="14" cy="-156" r="9" fill="#fff"/><circle cx="-12" cy="-155" r="4" fill="#1d1b2e"/><circle cx="16" cy="-155" r="4" fill="#1d1b2e"/>
+        <path d="M-12 -138 Q0 -130 12 -138" stroke="#1d1b2e" stroke-width="3" fill="none" stroke-linecap="round"/></g></g>
+      <g id="${R}-lsh" transform="translate(-50,-102)">${limb('',54,16)}<g id="${R}-lel" transform="translate(0,52)">${limb('',46,14)}<circle cx="0" cy="50" r="10" fill="#1d1b2e"/></g></g>
+      <g id="${R}-rsh" transform="translate(50,-102)">${limb('',54,16)}<g id="${R}-rel" transform="translate(0,52)">${limb('',46,14)}<circle cx="0" cy="50" r="10" fill="#1d1b2e"/></g></g>
+    </g>
+    <text x="0" y="128" text-anchor="middle" fill="#fff" font-family="Baloo 2, sans-serif" font-size="22" font-weight="800">${ROBOTS[r].name}</text>
+  </g>`;
+}
+svg.innerHTML = `<defs><radialGradient id="spot" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+  <rect x="-1200" y="338" width="3200" height="200" fill="#1a348f"/>
+  ${ROBOTS.map(r=>`<ellipse cx="${r.x}" cy="345" rx="150" ry="34" fill="url(#spot)"/>`).join('')}
+  ${ROBOTS.map((_,r)=>robotSVG(r)).join('')}`;
+const parts = ROBOTS.map((_,r) => Object.fromEntries(['torso','belly','head','face','lsh','lel','rsh','rel','lhip','rhip'].map(k => [k, $('r'+r+'-'+k)])));
+function draw(p){
+  ROBOTS.forEach((_,r) => {
+    const g = k => { const i = JOINTS.findIndex(j=>j.key===k); return i<0 ? 90 : p[r*J+i]; }, P = parts[r];
+    const w=g('waist')-90, h=g('head')-90;   // turning: squeeze the body and slide the face toward where it looks
+    P.torso.setAttribute('transform', `scale(${Math.cos(w*Math.PI/180).toFixed(3)},1)`);
+    P.belly.setAttribute('transform', `translate(${w*0.35},0)`);
+    P.head.setAttribute('transform', `translate(0,-153) scale(${Math.cos(h*Math.PI/180*0.6).toFixed(3)},1) translate(0,153)`);
+    P.face.setAttribute('transform', `translate(${(w*0.15+h*0.3).toFixed(1)},0)`);
+    P.lsh.setAttribute('transform', `translate(-50,-102) rotate(${g('lsh')})`);
+    P.rsh.setAttribute('transform', `translate(50,-102) rotate(${-g('rsh')})`);
+    P.lel.setAttribute('transform', `translate(0,52) rotate(${g('lel')-90})`);
+    P.rel.setAttribute('transform', `translate(0,52) rotate(${-(g('rel')-90)})`);
+    P.lhip.setAttribute('transform', `translate(-22,0) rotate(${g('lhip')-90})`);
+    P.rhip.setAttribute('transform', `translate(22,0) rotate(${-(g('rhip')-90)})`);
+  });
+}
+
+// ---------- sliders ----------
+function buildJoints(){
+  $('jtitle').textContent = ROBOTS[sel].name + ' joints';
+  $('joints').innerHTML = JOINTS.map((j,i) => { const ch = sel*J+i; return `<label class="joint"><span><b>${j.label}</b>${j.big?'<small>big</small>':''}</span>
+    <input type="range" min="${j.min}" max="${j.max}" value="${Math.round(edit[ch])}" data-ch="${ch}" aria-label="${j.label}, channel ${ch}"><output id="o${ch}">${Math.round(edit[ch])}</output></label>`; }).join('');
+  document.querySelectorAll('.pick').forEach(b => b.classList.toggle('sel', +b.dataset.r === sel));
+}
+function syncSliders(){ document.querySelectorAll('#joints input').forEach(s => { const ch=+s.dataset.ch; s.value=Math.round(edit[ch]); $('o'+ch).textContent=Math.round(edit[ch]); }); }
+$('joints').addEventListener('input', e => { const s=e.target; if(!s.dataset.ch) return; if(playing) pause(); const ch=+s.dataset.ch; edit[ch]=+s.value; $('o'+ch).textContent=s.value; show(edit); });
+function pickRobot(r){ sel=r; buildJoints(); }
+document.querySelectorAll('.pick').forEach(b => b.onclick = () => pickRobot(+b.dataset.r));
+svg.addEventListener('click', e => { const g=e.target.closest('.bot'); if(g) pickRobot(+g.dataset.r); });
+
+// ---------- timeline ----------
+function bigChanges(i){ if(i<1) return 0; let n=0; for(let k=0;k<N;k++) if(jointOf(k).big && Math.abs(kfs[i].a[k]-kfs[i-1].a[k])>3) n++; return n; }
+const pps = () => $('zoom').value==='fit' ? Math.max(1,$('tlwrap').clientWidth-34)/dur() : +$('zoom').value;
+function drawTrack(){
+  const D = dur(), tr = $('track'), s = pps(), W = Math.max($('tlwrap').clientWidth, D*s+30), bw = beat()*s;
+  tr.style.width = W+'px';
+  tr.style.backgroundImage = bw>=6 ? `repeating-linear-gradient(90deg, transparent 0 ${bw-1}px, light-dark(#c9d3ff,#2d3a7a) ${bw-1}px ${bw}px)` : 'none';
+  tr.querySelectorAll('.kf,.tick').forEach(n=>n.remove());
+  const step = [1,2,5,10,15,30,60].find(x=>x*s>=56) || 60; let ticks='';
+  for(let x=0; x<=D; x+=step) ticks += `<span class="tick" style="left:${x*s+14}px">${fmt(x).replace(/\.0$/,'')}</span>`;
+  tr.insertAdjacentHTML('beforeend', ticks);
+  kfs.forEach((k,i) => { const b=document.createElement('button'); b.className='kf'+(i===selKf?' sel':'')+(bigChanges(i)>MAX_BIG_MOVING?' warn':''); b.style.left=(k.t*s+14)+'px'; b.dataset.i=i; b.setAttribute('aria-label','Pose '+(i+1)+' at '+fmt(k.t)); tr.appendChild(b); });
+  drawList(); movePh();
+}
+const same = (x,y) => x.a.every((v,i)=>Math.abs(v-y.a[i])<0.5);
+function drawList(){
+  $('pcount').textContent = kfs.length;
+  $('plist').innerHTML = kfs.length ? kfs.map((k,i) => { const nx=kfs[i+1]; const what = !nx ? 'last pose' : same(k,nx) ? `pause: holds still for ${(nx.t-k.t).toFixed(1)} s` : `glides to the next pose in ${(nx.t-k.t).toFixed(1)} s`;
+    return `<div class="prow${i===selKf?' sel':''}"><b>Pose ${i+1}</b><label>at <input type="number" step="0.1" min="0" value="${k.t.toFixed(1)}" data-i="${i}"> s</label><span class="what">${what}${bigChanges(i)>MAX_BIG_MOVING?', big servos take turns':''}</span><button data-go="${i}">Go</button><button data-del="${i}">Delete</button></div>`; }).join('')
+    : '<p class="hint" style="padding:10px">No poses yet. Press Save pose here or a dance move.</p>';
+}
+$('plist').addEventListener('click', e => { const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.go!=null) seek(kfs[+b.dataset.go].t);
+  if(b.dataset.del!=null){ snap(); kfs.splice(+b.dataset.del,1); selKf=-1; store(); seek(t); } });
+$('plist').addEventListener('change', e => { const i=e.target.dataset.i; if(i==null) return; const v=Math.max(0,+e.target.value||0); snap(); const k=kfs[+i]; k.t=v; kfs=kfs.filter(x=>x===k||Math.abs(x.t-v)>=0.05); kfs.sort((x,y)=>x.t-y.t); store(); seek(v); });
+function movePh(){ const x=Math.min(t,dur())*pps()+14, w=$('tlwrap'); $('ph').style.left = x+'px'; if(!dragging && (x<w.scrollLeft+20 || x>w.scrollLeft+w.clientWidth-20)) w.scrollLeft = Math.max(0, x-w.clientWidth/3); $('time').textContent = fmt(t)+' / '+fmt(dur()); }
+function seek(time){ t=Math.max(0,Math.min(dur(),time)); if(hasAudio) audio.currentTime=t; if(playing) startPerf=performance.now()-t*1000; else { edit=poseAt(t); syncSliders(); show(edit); } selKf = kfs.findIndex(k=>Math.abs(k.t-t)<0.05); drawTrack(); }
+let dragging=false;
+const tAt = e => { const r=$('track').getBoundingClientRect(); return (e.clientX-r.left-14)/pps(); };
+$('track').addEventListener('pointerdown', e => { const k=e.target.closest('.kf'); if(k){ seek(kfs[+k.dataset.i].t); return; } dragging=true; $('track').setPointerCapture(e.pointerId); seek(tAt(e)); });
+$('track').addEventListener('pointermove', e => { if(dragging) seek(tAt(e)); });
+$('track').addEventListener('pointerup', () => dragging=false);
+$('track').addEventListener('pointercancel', () => dragging=false);
+$('zoom').onchange = () => { drawTrack(); };
+new ResizeObserver(() => drawTrack()).observe($('tlwrap'));
+$('prevKf').onclick = () => { const k=[...kfs].reverse().find(k=>k.t<t-0.01); seek(k?k.t:0); };
+$('nextKf').onclick = () => { const k=kfs.find(k=>k.t>t+0.01); if(k) seek(k.t); };
+$('addPause').onclick = () => {
+  if(playing) pause();
+  const secs = Math.max(0.1, Math.min(60, +$('pauseLen').value || 2)), p = edit.slice(), t0 = t;
+  snap(); kfs.forEach(k => { if(k.t > t0+0.01) k.t += secs; });
+  putKf(t0, p); putKf(+(t0+secs).toFixed(3), p.slice());
+  if(!hasAudio && t0+secs > +$('dur').value) $('dur').value = Math.ceil(t0+secs+2);
+  store(); seek(t0+secs);
+};
+
+function putKf(time, a){ const i=kfs.findIndex(k=>Math.abs(k.t-time)<0.05); if(i>=0) kfs[i].a=a; else { kfs.push({t:time,a}); kfs.sort((x,y)=>x.t-y.t); } }
+$('save').onclick = () => { snap(); putKf(t, edit.slice()); selKf=kfs.findIndex(k=>Math.abs(k.t-t)<0.05); store(); drawTrack(); };
+$('del').onclick = () => { const i=kfs.findIndex(k=>Math.abs(k.t-t)<0.05); if(i<0) return say('Move the red line onto a pose block first.'); snap(); kfs.splice(i,1); selKf=-1; store(); seek(t); };
+$('undo').onclick = () => { if(!undoStack.length) return; kfs=JSON.parse(undoStack.pop()); store(); seek(t); };
+let clearArmed=false;
+$('clear').onclick = () => { if(!clearArmed){ clearArmed=true; $('clear').textContent='Sure? Press again'; setTimeout(()=>{clearArmed=false;$('clear').textContent='Clear dance';},3000); return; } clearArmed=false; $('clear').textContent='Clear dance'; snap(); kfs=[]; edit=HOME.slice(); store(); seek(0); };
+
+// ---------- moves ----------
+$('moves').innerHTML = Object.entries(MOVES).map(([k,m]) => `<button data-m="${k}">${m.label}<span>${m.info}</span></button>`).join('');
+$('moves').addEventListener('click', e => { const b=e.target.closest('button'); if(b) addMove(b.dataset.m); });
+function addMove(name){
+  if(playing) pause(); snap();
+  const base = sel*J; let time = t;
+  putKf(time, poseAt(time).map((v,i)=>i>=base&&i<base+J?edit[i]:v));
+  let mine = edit.slice(base, base+J);
+  for(const st of MOVES[name].steps){
+    time += st.b*beat();
+    JOINTS.forEach((j,i) => { if(st[j.key]!=null) mine[i]=st[j.key]; });
+    const p = poseAt(time); mine.forEach((v,i)=>p[base+i]=clampCh(base+i,v));
+    putKf(+time.toFixed(3), p);
+  }
+  if(time>dur() && !hasAudio) $('dur').value=Math.ceil(time+2);
+  store(); seek(time);
+}
+function otherSide(fn){ snap(); kfs.forEach(k => JOINTS.forEach((j,i) => k.a[J+i] = fn(k.a, j, i))); store(); seek(t); }
+$('copyAB').onclick = () => otherSide((a,j,i) => a[i]);
+const MIRROR = {lsh:'rsh',rsh:'lsh',lel:'rel',rel:'lel',lhip:'rhip',rhip:'lhip'};
+$('mirrorAB').onclick = () => otherSide((a,j) => { const src=JOINTS.findIndex(x=>x.key===(MIRROR[j.key]||j.key)); return j.key==='head'||j.key==='waist' ? 180-a[src] : a[src]; });
+
+// ---------- playing ----------
+function play(){ playing=true; $('play').textContent='Pause'; if(t>=dur()-0.01) t=0; startPerf=performance.now()-t*1000; if(hasAudio){ audio.currentTime=t; audio.play().catch(()=>{}); } requestAnimationFrame(tick); }
+function pause(){ playing=false; $('play').textContent='Play'; audio.pause(); edit=poseAt(t); syncSliders(); }
+function tick(){
+  if(!playing) return;
+  t = hasAudio ? audio.currentTime : (performance.now()-startPerf)/1000;
+  if(t >= dur() || (hasAudio && audio.ended)){ if(loop){ t=0; startPerf=performance.now(); if(hasAudio){audio.currentTime=0; audio.play().catch(()=>{});} } else { t=dur(); pause(); } }
+  show(poseAt(t)); movePh(); requestAnimationFrame(tick);
+}
+$('play').onclick = () => playing ? pause() : play();
+$('stop').onclick = () => { if(playing) pause(); seek(0); };
+$('loop').onclick = () => { loop=!loop; $('loop').textContent='Loop: '+(loop?'on':'off'); $('loop').classList.toggle('on',loop); };
+document.addEventListener('keydown', e => { if(/INPUT|TEXTAREA|BUTTON|SELECT/.test(e.target.tagName)) return; if(e.code==='Space'){ e.preventDefault(); playing?pause():play(); } if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ e.preventDefault(); if(playing) pause(); seek(t+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?1:0.1)); } });
+
+$('song').onchange = e => { const f=e.target.files[0]; if(!f) return; audio.src=URL.createObjectURL(f); hasAudio=true; audio.onloadedmetadata=()=>{ say('Music loaded: '+f.name); seek(0); }; };
+let taps=[];
+$('tap').onclick = () => { const now=performance.now(); taps=taps.filter(x=>now-x<3000); taps.push(now); if(taps.length>=3){ const gap=(taps[taps.length-1]-taps[0])/(taps.length-1); $('bpm').value=Math.round(60000/gap); store(); drawTrack(); } };
+$('bpm').onchange = $('dur').onchange = () => { store(); drawTrack(); };
+
+// ---------- power estimate ----------
+let prevPose = HOME.slice(), prevTime = performance.now();
+function show(p){
+  draw(p);
+  const now=performance.now(), dt=Math.max(16, now-prevTime)/1000; let amps=0.15, bigMoving=0;
+  p.forEach((v,i) => { const moving=dt<0.3 && Math.abs(v-prevPose[i])/dt > 20; const big=jointOf(i).big; if(moving&&big) bigMoving++; amps += moving ? (big?1.0:0.25) : (big?0.1:0.03); });
+  prevPose=p.slice(); prevTime=now;
+  $('meter').firstElementChild.style.width = Math.min(100, amps/SUPPLY_AMPS*100)+'%';
+  $('meter').classList.toggle('hot', bigMoving>MAX_BIG_MOVING || amps>SUPPLY_AMPS*0.7);
+  $('power').textContent = `About ${amps.toFixed(1)} A of ${SUPPLY_AMPS} A. Big servos moving: ${bigMoving} of ${MAX_BIG_MOVING} allowed${bigMoving>MAX_BIG_MOVING?', so they will take turns':''}.`;
+  stream(p);
+}
+
+// ---------- talking to the Arduino over USB (Web Serial) ----------
+let port=null, writer=null, reader=null, ready=false, live=true, busy=false, nextLine=null, lastSent=0, lastLine='';
+const enc = new TextEncoder();
+const inFrame = window.self !== window.top;
+const serialOK = 'serial' in navigator && !(document.featurePolicy && !document.featurePolicy.allowsFeature('serial'));
+function say(s){ $('msg').textContent=s; }
+function setDot(c){ $('dot').className='dot '+c; }
+if(!serialOK){
+  $('banner').style.display='block';
+  $('banner').textContent = !('serial' in navigator)
+    ? 'To drive the real robots, open this page in Chrome or Edge on a laptop. You can still design dances here.'
+    : 'This page is showing inside Claude, which cannot reach USB. Design dances here, press Copy dance code, then open the Robot Dance Studio file in Chrome and press Load dance code.';
+}
+function send(line){ nextLine=line; pump(); }
+async function pump(){ if(busy||!nextLine||!writer||!ready) return; busy=true; const l=nextLine; nextLine=null; try{ await writer.write(enc.encode(l+'\n')); }catch(e){ lost(); } busy=false; pump(); }
+function stream(p){
+  if(!ready||!live) return; const now=performance.now(); if(now-lastSent<40) return;
+  const line='P '+p.map((v,i)=>{ const a=Math.round(clampCh(i,v)); return FLIP[i]?180-a:a; }).join(' ');
+  if(line===lastLine) return; lastSent=now; lastLine=line; send(line);
+}
+async function connect(){
+  if(port) return disconnect();
+  if(!('serial' in navigator)) return say('USB needs Chrome or Edge.');
+  try{
+    port = await navigator.serial.requestPort();
+    await port.open({baudRate:115200});
+    writer = port.writable.getWriter(); setDot('wait'); say('Waking up the robots...'); $('connect').textContent='Unplug robots';
+    readLoop(); setTimeout(()=>{ if(port&&!ready) writer.write(enc.encode('?\n')).catch(()=>{}); }, 2500);
+  }catch(e){
+    port=null;
+    if(e.name==='SecurityError') say('USB is blocked here. Open the Robot Dance Studio file in Chrome.');
+    else if(e.name!=='NotFoundError') say('Could not connect: '+e.message);
+  }
+}
+async function readLoop(){
+  const dec=new TextDecoderStream(); const done=port.readable.pipeTo(dec.writable).catch(()=>{}); reader=dec.readable.getReader(); let buf='';
+  try{ for(;;){ const {value,done:end}=await reader.read(); if(end) break; buf+=value; let i; while((i=buf.indexOf('\n'))>=0){ const ln=buf.slice(0,i).trim(); buf=buf.slice(i+1); if(ln.startsWith('READY')&&!ready){ ready=true; setDot('ok'); say('Robots connected!'); lastLine=''; stream(playing?poseAt(t):edit); } } } }catch(e){}
+  await done;
+}
+async function disconnect(){
+  try{ if(ready) await writer.write(enc.encode('R\n')); }catch(e){}
+  try{ await reader?.cancel(); }catch(e){} try{ writer?.releaseLock(); }catch(e){} try{ await port?.close(); }catch(e){}
+  lost();
+}
+function lost(){ port=null; writer=null; reader=null; ready=false; setDot(''); say('Robots not plugged in. You can still design dances.'); $('connect').textContent='Connect robots'; }
+if('serial' in navigator) navigator.serial.addEventListener('disconnect', lost);
+$('connect').onclick = connect;
+$('live').onclick = () => { live=!live; $('live').textContent='Robots copy screen: '+(live?'on':'off'); $('live').classList.toggle('on',live); if(live){ lastLine=''; stream(playing?poseAt(t):edit); } };
+$('home').onclick = () => { if(playing) pause(); edit=HOME.slice(); syncSliders(); show(edit); if(ready) send('H'); };
+$('relax').onclick = () => { live=false; $('live').textContent='Robots copy screen: off'; $('live').classList.remove('on'); if(ready) send('R'); say('Servos relaxed. Turn "Robots copy screen" on to move again.'); };
+
+// ---------- dance code ----------
+$('copy').onclick = () => { store(); const ta=$('code'); navigator.clipboard?.writeText(ta.value).then(()=>$('codeMsg').textContent='Copied!',()=>{ ta.select(); $('codeMsg').textContent='Press Ctrl+C (or Cmd+C) to copy.'; }); };
+$('load').onclick = () => { try{ const d=JSON.parse($('code').value); const list=clean(d.kfs); if(!list.length) throw 0; snap(); kfs=list; if(d.bpm) $('bpm').value=d.bpm; const end=kfs[kfs.length-1].t; if(!hasAudio && end>+$('dur').value) $('dur').value=Math.ceil(end+2); store(); seek(0); $('codeMsg').textContent='Dance loaded!'; }catch(e){ $('codeMsg').textContent='That code did not work. Check you copied all of it.'; } };
+$('copySketch').onclick = () => navigator.clipboard?.writeText($('sketch').textContent).then(()=>$('copySketch').textContent='Copied!',()=>{});
+
+// ---------- start ----------
+$('live').classList.add('on');
+restore();
+if(!kfs.length){ // a short sample dance so the page opens mid-use
+  const b=beat(); edit=HOME.slice(); kfs=[{t:0,a:HOME.slice()}];
+  t=0; sel=0; addMove('wave'); sel=1; t=0; addMove('look'); t=4*b; sel=0; addMove('drum'); sel=1; t=4*b; addMove('strum'); sel=0; t=0; undoStack=[];
+}
+buildJoints(); store(); seek(0);
+}
+</script>
+</body>
+</html>

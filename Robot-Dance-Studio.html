@@ -55,9 +55,9 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 .studio{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:14px;align-items:start}
 .studio .card h2{margin-bottom:4px}
 .card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:16px}
-.joint{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3em;gap:10px;align-items:center;min-height:48px}
+.joint{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.6em;gap:10px;align-items:center;min-height:48px}
 .joint b{font-weight:800}.joint small{display:inline-block;font-size:12px;background:var(--b);color:#fff;border-radius:6px;padding:0 5px;margin-left:4px}
-.joint output{text-align:right;font-variant-numeric:tabular-nums}
+.joint input[type=number]{width:100%;text-align:right;font-variant-numeric:tabular-nums;padding:4px 6px}
 input[type=range]{width:100%;height:36px;accent-color:var(--stage)}
 input[type=number]{width:5.5em;min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);padding:4px 8px;font-size:16px}
 .moves{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
@@ -72,7 +72,7 @@ pre{overflow-x:auto;background:light-dark(#f4f1ea,#0f0e20);border-radius:12px;pa
 ol,ul{padding-left:1.3em}li{margin:4px 0}
 .hint{font-size:14px;color:var(--soft);margin:6px 0 0}
 @media(max-width:860px){.studio{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:760px){.joint{grid-template-columns:7em minmax(0,1fr) 2.6em}}
+@media(max-width:760px){.joint{grid-template-columns:7em minmax(0,1fr) 4.6em}}
 @media(prefers-reduced-motion:reduce){.meter i{transition:none}}
 </style>
 </head>
@@ -460,11 +460,13 @@ function draw(p){
 function buildJoints(){
   $('jtitle').textContent = ROBOTS[sel].name + ' joints';
   $('joints').innerHTML = JOINTS.map((j,i) => { const ch = sel*J+i; return `<label class="joint"><span><b>${j.label}</b>${j.big?'<small>big</small>':''}</span>
-    <input type="range" min="${j.min}" max="${j.max}" value="${Math.round(edit[ch])}" data-ch="${ch}" aria-label="${j.label}, channel ${ch}"><output id="o${ch}">${Math.round(edit[ch])}</output></label>`; }).join('');
+    <input type="range" min="${j.min}" max="${j.max}" value="${Math.round(edit[ch])}" data-ch="${ch}" aria-label="${j.label}, channel ${ch}"><input type="number" id="o${ch}" min="${j.min}" max="${j.max}" step="1" value="${Math.round(edit[ch])}" data-ch="${ch}" aria-label="${j.label} exact angle"></label>`; }).join('');
   document.querySelectorAll('.pick').forEach(b => b.classList.toggle('sel', +b.dataset.r === sel));
 }
-function syncSliders(p=edit){ document.querySelectorAll('#joints input').forEach(s => { const ch=+s.dataset.ch; s.value=Math.round(p[ch]); $('o'+ch).textContent=Math.round(p[ch]); }); }
-$('joints').addEventListener('input', e => { const s=e.target; if(!s.dataset.ch) return; if(playing) pause(); const ch=+s.dataset.ch; edit[ch]=+s.value; $('o'+ch).textContent=s.value; show(edit); });
+function syncSliders(p=edit){ document.querySelectorAll('#joints input').forEach(s => { const ch=+s.dataset.ch; s.value=Math.round(p[ch]); $('o'+ch).value=Math.round(p[ch]); }); }
+// slider and number box both have data-ch; typing a number moves the slider and the robot
+$('joints').addEventListener('input', e => { const s=e.target; if(!s.dataset.ch || s.value==='' || !isFinite(+s.value)) return; if(playing) pause(); const ch=+s.dataset.ch, v=clampCh(ch,+s.value); edit[ch]=v; if(s.type==='range') $('o'+ch).value=v; else s.parentElement.querySelector('input[type=range]').value=v; show(edit); });
+$('joints').addEventListener('change', e => { const s=e.target; if(s.type==='number') s.value=Math.round(edit[+s.dataset.ch]); });
 function pickRobot(r){ sel=r; buildJoints(); }
 document.querySelectorAll('.pick').forEach(b => b.onclick = () => pickRobot(+b.dataset.r));
 svg.addEventListener('click', e => { const g=e.target.closest('.bot'); if(g) pickRobot(+g.dataset.r); });
